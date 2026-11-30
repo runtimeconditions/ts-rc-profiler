@@ -8,10 +8,9 @@ import { fileURLToPath } from "node:url";
 
 import { run } from "../src/cli.js";
 import { extensionReference, validateProfile } from "../src/profile.js";
-import { canonicalJson, JsonObject } from "../src/schema.js";
+import { canonicalJson } from "../src/schema.js";
 import { Catalog } from "../src/bindings.js";
 import { Extractor, projectFiles } from "../src/extract.js";
-import { parse } from "yaml";
 
 const FIXTURES = fileURLToPath(new URL("../../test/fixtures/", import.meta.url));
 const COMMON = "node_modules/@runtimeconditions/common-integrations";
