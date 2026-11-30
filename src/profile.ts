@@ -64,12 +64,31 @@ export function validateProfile(profile: JsonObject, closure: Binding[]): void {
   if (!coreValid) {
     fail("schema", `the profile does not match the core profile schema: ${describeErrors(core)}`);
   }
+
+  // Ensure condition names are unique within the profile.
+  const names = new Set<string>();
+
+  (profile.conditions as JsonObject[]).forEach((condition, index) => {
+    const name = condition.name;
+
+    if (typeof name !== "string") {
+      return;
+    }
+
+    if (names.has(name)) {
+      fail("schema", `condition ${index + 1} has duplicate name "${name}"`);
+    }
+
+    names.add(name);
+  });
+
   const schemas = new Map<string, ExtensionSchema>();
   for (const binding of closure) {
     for (const item of (binding.model.schemas ?? []) as unknown as ExtensionSchema[]) {
       schemas.set(item.coordinate, item);
     }
   }
+
   const compiled = new Map<string, ValidateFunction>();
   (profile.conditions as JsonObject[]).forEach((condition, index) => {
     const type = (condition.interface as JsonObject).type;

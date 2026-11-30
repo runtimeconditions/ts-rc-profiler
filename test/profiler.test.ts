@@ -7,8 +7,11 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { run } from "../src/cli.js";
-import { extensionReference } from "../src/profile.js";
-import { canonicalJson } from "../src/schema.js";
+import { extensionReference, validateProfile } from "../src/profile.js";
+import { canonicalJson, JsonObject } from "../src/schema.js";
+import { Catalog } from "../src/bindings.js";
+import { Extractor, projectFiles } from "../src/extract.js";
+import { parse } from "yaml";
 
 const FIXTURES = fileURLToPath(new URL("../../test/fixtures/", import.meta.url));
 const COMMON = "node_modules/@runtimeconditions/common-integrations";
@@ -63,6 +66,40 @@ test("the api workload, with a template path, a map, and an inline object, becom
   const result = generate(fixture("api"), [], "api");
   assert.equal(result.code, 0, result.err);
   assert.equal(result.out, expected("api"));
+});
+
+test("duplicate condition names are rejected", () => {
+  const { root, project } = workspace("cache");
+  try {
+    const catalog = new Catalog();
+    const extractor = new Extractor(project, catalog);
+    const closure = catalog.closure(extractor.discover(projectFiles(project)));
+    const profile = {
+      apiVersion: "runtimeconditions.io/v1alpha1",
+      kind: "RuntimeConditionsProfile",
+      metadata: { name: "duplicate-test" },
+      workload: { uri: "https://example.com/workload" },
+      extensions: [
+        "https://runtimeconditions.io/extensions/common-integrations:v1alpha1",
+      ],
+      conditions: [
+        {
+          name: "primary-database",
+          kind: "cache",
+          interface: { type: "key_value", engine: "redis" },
+        },
+        {
+          name: "primary-database",
+          kind: "cache",
+          interface: { type: "key_value", engine: "redis" },
+        },
+      ],
+    };
+
+    assert.throws(() => validateProfile(profile, closure), /duplicate name/i);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("a profile is identical on every run", () => {
