@@ -118,4 +118,4 @@ or a binding that records no version, is written as the bare id.
 ## Releases
 
 Merging a `feat`, `fix`, `perf`, `revert`, or breaking change to `main` publishes to npm and
-tags the release; see [CONTRIBUTING.md](CONTRIBUTING.md).
+tags the release; see [CONTRIBUTING.md](CONTRIBUTING.md). This will be removed soon.
