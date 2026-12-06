@@ -1,3 +1,7 @@
+export function commandName(): string {
+  return process.env.RC_COMMAND_PREFIX || "runtimeconditions-typescript-profiler";
+}
+
 export class ProfilerError extends Error {
   constructor(
     readonly stage: string,
@@ -8,7 +12,7 @@ export class ProfilerError extends Error {
   }
 
   override toString(): string {
-    return `error: ${this.stage}: ${this.location ? `${this.location}: ` : ""}${this.message}`;
+    return `${commandName()}: error: ${this.stage}: ${this.location ? `${this.location}: ` : ""}${this.message}`;
   }
 }
 

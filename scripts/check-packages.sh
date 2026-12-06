@@ -16,7 +16,7 @@ set -eu
 if command -v node >/dev/null 2>&1; then echo "node is on PATH, the test would prove nothing" >&2; exit 1; fi
 version=$(rc-profiler-typescript --version --json)
 echo "$version" | grep -q "\"coreSchemas\":\[\"0.4.0\"\]"
-profile=$(rc-profiler-typescript profile generate --project /fixtures/workloads/api --name api --workload-uri https://example.test/api)
+profile=$(rc-profiler-typescript generate --project /fixtures/workloads/api --name api --workload-uri https://example.test/api)
 echo "$profile" | grep -q "^  - kind: api"
 '
 

@@ -55,9 +55,9 @@ limited to 64 MiB and fails with a clear error beyond that.
 ## Verify bindings and generate a profile
 
 ```sh
-npx runtimeconditions-typescript-profiler profile verify-bindings --project .
+npx runtimeconditions-typescript-profiler verify-bindings --project .
 
-npx runtimeconditions-typescript-profiler profile generate \
+npx runtimeconditions-typescript-profiler generate \
   --project . \
   --name orders \
   --workload-uri https://services.example.com/orders \
@@ -66,17 +66,20 @@ npx runtimeconditions-typescript-profiler profile generate \
 ```
 
 `verify-bindings` lists the binding packages your sources import and the packages they
-depend on; add `--json` for machine-readable output. `profile generate` prints the profile
+depend on; add `--json` for machine-readable output. `generate` prints the profile
 to standard output when `--out` is omitted, and writes the file atomically, only after the
 whole profile validates. An error exits with status 1 and leaves any existing output
 untouched.
 
-The `profile` word is optional. The same commands run as `rc profile typescript verify-bindings` and
-`rc profile typescript generate` when `rc` finds this package on `PATH` as `rc-profiler-typescript` or
-`runtimeconditions-typescript-profiler`.
+When `rc` finds this package on `PATH` as `rc-profiler-typescript` or `runtimeconditions-typescript-profiler`, the
+same commands run as `rc profile typescript verify-bindings` and `rc profile typescript generate`. `rc` sets
+`RC_COMMAND_PREFIX` to `rc profile typescript`, and the profiler uses it in its usage text and error messages.
 
 `--version --json` prints `{"name","version","coreSchemas"}`, which `rc` uses to check that the profiler supports the
-core schema it targets. With `--json`, a failure prints one `{"error":{"stage","message","location"}}` object to standard error.
+core schema it targets.
+
+Errors go to standard error and start with the command that was run: `runtimeconditions-typescript-profiler: error:`,
+or `rc profile typescript: error:` when `rc` ran it. With `--json`, a failure instead prints one `{"error":{"stage","message","location"}}` object. `--json` does not change a successful `generate`, which always produces YAML.
 
 ## What is verified
 
