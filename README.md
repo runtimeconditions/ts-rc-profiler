@@ -117,5 +117,5 @@ or a binding that records no version, is written as the bare id.
 
 ## Releases
 
-Merging a `feat`, `fix`, `perf`, `revert`, or breaking change to `main` publishes to npm and
-tags the release; see [CONTRIBUTING.md](CONTRIBUTING.md). This will be removed soon.
+Merging a pull request that bumps the version in `package.json` publishes that version to npm
+and creates the GitHub release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases).

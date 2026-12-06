@@ -1,43 +1,29 @@
 # Contributing
 
-## Pull request titles
-
-Pull requests are squash-merged, so the PR title becomes the commit message on
-`main` and decides whether a release is published. Titles follow
-[Conventional Commits](https://www.conventionalcommits.org/):
-
-```
-type(scope): summary
-```
-
-The scope is optional, the summary is lowercase and in the imperative mood, and
-a CI check rejects anything that does not match.
-
-| Type | Use it for | Release |
-| --- | --- | --- |
-| `feat` | A new capability | minor |
-| `fix` | A bug fix | patch |
-| `perf` | A performance improvement | patch |
-| `revert` | Reverting an earlier change | patch |
-| `docs` | Documentation only | none |
-| `refactor` | A change that alters no behavior | none |
-| `test` | Tests only | none |
-| `build` | Build or dependency changes | none |
-| `ci` | Workflow changes | none |
-| `style` | Formatting only | none |
-| `chore` | Anything else | none |
-
-Add `!` after the type or scope for a breaking change, as in
-`feat(extract)!: reject computed property names`, and describe what breaks in the
-PR body. A breaking change releases a new major version whatever its type.
-
 ## Releases
 
-Merging a `feat`, `fix`, `perf`, `revert`, or breaking change to `main` publishes
-the package to npm at the next version and tags it `vX.Y.Z`; other types release
-nothing, and several merges can share one release. The version is chosen from the
-commit messages since the last tag. The first release publishes the version in
-`package.json`.
+The `version` in `package.json` decides the release. To release, bump it in a
+pull request, with `npm version <major|minor|patch> --no-git-tag-version` so that
+`package-lock.json` matches. When the pull request is merged, the `release` job in
+`.github/workflows/release.yml` sees a version with no GitHub release yet,
+publishes it to npm, tags the commit `vX.Y.Z`, and creates the GitHub release
+with generated notes and the system packages. A merge that does not change the
+version releases nothing, so several pull requests can share one release.
+
+Choose the version by [semantic versioning](https://semver.org/): a breaking
+change bumps the major version (the minor version while it is `0.x`), a new
+capability the minor version, and a fix the patch version. A version lower than
+the one on npm fails the release. Do not push `v*` tags by hand; the release job
+creates them. The `verify` check fails when `package-lock.json` has a different
+version from `package.json`.
+
+To retry a failed release, or to check one without publishing, run the workflow
+by hand on `main` from the Actions tab. With `dry_run` checked (the default), it
+builds the package and the system packages and runs `npm publish --dry-run`
+(unless the version is already on npm), and publishes nothing. A version already
+on npm is not published again, so a retry only does what is missing. If only
+the Homebrew or apt/yum notification failed, use "Re-run failed jobs" on the
+original run instead: a new run sees the release and stops.
 
 Each release also attaches system packages to the GitHub release, built by
 `scripts/release-package.py`: a `.deb` and an `.rpm` for each of amd64 and arm64, a
@@ -80,12 +66,10 @@ installed package carries are copied: `package.json`, the file manifest, and the
 ## Maintainer setup
 
 - The release job runs only in `runtimeconditions/ts-rc-profiler`, so a fork or a personal copy never tries to publish.
-- Merge with "Squash and merge", using the PR title as the commit message, and
-  require the `PR title` and `verify` checks on `main`.
-- Publishing uses the repository secret `NPM_TOKEN`, a granular npm token with read and
-  write access to the `@runtimeconditions` scope that bypasses 2FA. Set an expiry and
-  rotate it before then. The first automated release tags the version already on npm
-  without publishing it again. Once a maintainer can reach the package's Trusted
-  Publisher settings on npmjs.com, switch to trusted publishing (organization
-  `runtimeconditions`, repository `ts-rc-profiler`, workflow `release.yml`) and delete the
-  secret.
+- Require the `verify` check on `main`.
+- npm publishing uses trusted publishing, so no npm token is stored. On
+  npmjs.com, the package's settings under "Trusted publishing" name GitHub Actions,
+  organization `runtimeconditions`, repository `ts-rc-profiler`, and workflow
+  `release.yml`. Renaming the workflow file breaks this. Once a release has gone
+  through, set "Require two-factor authentication and disallow tokens" there,
+  and delete the old `NPM_TOKEN` repository secret.

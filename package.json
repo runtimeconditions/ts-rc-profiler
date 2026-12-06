@@ -1,6 +1,6 @@
 {
   "name": "@runtimeconditions/typescript-profiler",
-  "version": "0.1.0",
+  "version": "0.2.3",
   "description": "Turns declarations in a TypeScript codebase into a validated Runtime Conditions Profile",
   "keywords": [
     "runtime-conditions",

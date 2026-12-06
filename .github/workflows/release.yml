@@ -1,9 +1,25 @@
 name: Build and release
 
+# The version in package.json is the release. When a push to main carries a
+# version that has no GitHub release yet, the release job publishes it to npm,
+# creates the vX.Y.Z tag and the GitHub release with the system packages, and
+# tells homebrew-tools and packages. So a PR that bumps the version releases it
+# when it is merged. To retry a failed release, or to check one without
+# publishing, run this workflow by hand from main.
+#
+# npm accepts this workflow through trusted publishing, so no npm token is
+# stored. Renaming this file breaks that trust.
+
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build and check the release without publishing anything'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -22,6 +38,10 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+      - name: Check that package-lock.json has the version in package.json
+        run: |
+          node -e 'const a = require("./package.json").version, b = require("./package-lock.json").version;
+            if (a !== b) { console.error(`package.json has ${a} but package-lock.json has ${b}. Bump with npm version.`); process.exit(1); }'
       - run: npm ci
       - run: npm test
       - run: npm run build
@@ -67,66 +87,103 @@ jobs:
         run: scripts/check-packages.sh "$RUNNER_TEMP/packages"
 
   release:
-    if: github.event_name == 'push' && github.repository == 'runtimeconditions/ts-rc-profiler'
+    if: >-
+      github.repository == 'runtimeconditions/ts-rc-profiler' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: [verify, packages]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # npm trusted publishing.
       id-token: write
     outputs:
-      version: ${{ steps.release.outputs.version }}
+      version: ${{ steps.check.outputs.publish == 'true' && steps.check.outputs.version || '' }}
     concurrency:
       group: release
     env:
       GH_TOKEN: ${{ github.token }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          fetch-depth: 0
+          persist-credentials: false
+      - name: Check whether package.json has a new version
+        id: check
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json version $version is not of the form MAJOR.MINOR.PATCH."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version" --silent 2>"$RUNNER_TEMP/gh-error.txt"; then
+            echo "v$version is already released; nothing to do. Bump the version in package.json to release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          elif ! grep -q "HTTP 404" "$RUNNER_TEMP/gh-error.txt"; then
+            cat "$RUNNER_TEMP/gh-error.txt"
+            echo "::error::Could not check whether v$version is released."
+            exit 1
+          fi
+          # Never release a version below the one on npm, for example when an old
+          # run is re-run after a newer version went out.
+          latest=$(npm view "$(node -p "require('./package.json').name")" version)
+          if [ "$(printf '%s\n%s\n' "$latest" "$version" | sort -V | tail -n1)" != "$version" ]; then
+            echo "::error::package.json version $version is lower than $latest on npm. Bump it above $latest."
+            exit 1
+          fi
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          if [ "$DRY_RUN" = true ]; then echo "publish=false" >> "$GITHUB_OUTPUT"; else echo "publish=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.check.outputs.release == 'true'
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - name: Publish the package and tag the release
-        id: release
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Trusted publishing needs npm 11.5.1 or later.
+      - name: Install npm with trusted publishing
+        if: steps.check.outputs.release == 'true'
+        run: npm install --global npm@11.15.0
+      - name: Build the package
+        if: steps.check.outputs.release == 'true'
         run: |
-          version=$(scripts/next-version.sh)
-          if [ -z "$version" ]; then
-            echo "Nothing to release since the last tag"
-            exit 0
-          fi
-          name=$(npm pkg get name | tr -d '"')
-          if ! npm view "$name" name >/dev/null 2>&1; then
-            echo "::notice::$name is not on npm yet; publish the first version by hand"
-            exit 0
-          fi
-          if ! npm view "$name@$version" version >/dev/null 2>&1; then
-            npm ci
-            npm run build
-            npm pkg set version="$version"
-            npm publish
-          fi
-          git tag "v$version"
-          git push origin "v$version"
-          gh release create "v$version" --generate-notes --verify-tag
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          npm ci
+          npm run build
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
-        if: steps.release.outputs.version != ''
+        if: steps.check.outputs.release == 'true'
         with:
           go-version: '1.26.5'
           cache: false
-      - name: Build the system packages and attach them to the release
-        if: steps.release.outputs.version != ''
+      - name: Build the system packages
+        if: steps.check.outputs.release == 'true'
         env:
-          VERSION: ${{ steps.release.outputs.version }}
+          VERSION: ${{ steps.check.outputs.version }}
           GOBIN: ${{ runner.temp }}/release-tools
         run: |
           go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.48.0
           export PATH="$GOBIN:$PATH"
           python3 scripts/release-package.py --version "v$VERSION" --output "$RUNNER_TEMP/packages"
-          gh release upload "v$VERSION" "$RUNNER_TEMP"/packages/*
+      - name: Publish to npm
+        if: steps.check.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          name=$(npm pkg get name | tr -d '"')
+          if npm view "$name@$VERSION" version >/dev/null 2>&1; then
+            echo "$name@$VERSION is already on npm; not publishing it again."
+          elif [ "$DRY_RUN" = true ]; then
+            npm publish --access public --dry-run
+          elif ! npm publish --access public; then
+            echo "::error::npm refused the publish. If npm said 404 or not authorized, add a trusted publisher on npmjs.com: package settings, Trusted publishing, GitHub Actions, organization runtimeconditions, repository ts-rc-profiler, workflow release.yml."
+            exit 1
+          fi
+      - name: Tag the version and create the GitHub release with the system packages
+        if: steps.check.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          gh release create "v$VERSION" "$RUNNER_TEMP"/packages/* --target "$GITHUB_SHA" --generate-notes
 
   notify-homebrew:
     needs: release
