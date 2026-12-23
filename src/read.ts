@@ -1,8 +1,9 @@
 import { closeSync, openSync, readSync } from "node:fs";
 
 import { fail } from "./errors.js";
+import { MAX_INPUT_BYTES } from "./limits.js";
 
-export const MAX_INPUT_BYTES = 64 * 1024 * 1024;
+export { MAX_INPUT_BYTES };
 
 export function readLimited(path: string, stage: string): Buffer {
   const fd = openSync(path, "r");

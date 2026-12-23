@@ -22,7 +22,7 @@ by hand on `main` from the Actions tab. With `dry_run` checked (the default), it
 builds the package and the system packages and runs `npm publish --dry-run`
 (unless the version is already on npm), and publishes nothing. A version already
 on npm is not published again, so a retry only does what is missing. If only
-the Homebrew or apt/yum notification failed, use "Re-run failed jobs" on the
+the website, Homebrew or apt/yum notification failed, use "Re-run failed jobs" on the
 original run instead: a new run sees the release and stops.
 
 Each release also attaches system packages to the GitHub release, built by
@@ -37,6 +37,19 @@ Linux containers. To do the same locally, with `nfpm` and Docker installed:
 python3 scripts/release-package.py --version v0.0.0 --output /tmp/packages
 scripts/check-packages.sh /tmp/packages
 ```
+
+After the system packages are built, `scripts/package-browser.sh` adds
+`ts-rc-profiler_v<version>_browser.tar.gz` and appends its digest to `SHA256SUMS`.
+The Node 24 verification job checks the archive against the tested browser build.
+
+Before enabling website notifications, register the profiler in the
+[Pages configuration](https://github.com/runtimeconditions/runtimeconditions.github.io/blob/main/tooling/wasm/profilers.json)
+with ID `typescript`, repository `runtimeconditions/ts-rc-profiler`, archive
+`ts-rc-profiler_{tag}_browser.tar.gz`, checksums `SHA256SUMS` and module `profiler.js`.
+Configure `DOCS_REPO_DISPATCH_TOKEN` with permission to dispatch events to
+`runtimeconditions/runtimeconditions.github.io`. After publication, `notify-docs`
+sends the existing `wasm-release-published` event with the profiler ID and tag.
+If the secret is missing, the job logs a notice and skips the notification.
 
 After the release, the `notify-homebrew` and `notify-linux-packages` jobs tell the
 homebrew-tools and packages repositories. They need the `package-distribution`

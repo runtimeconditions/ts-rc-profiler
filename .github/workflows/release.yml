@@ -45,6 +45,14 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Test the browser build in Chromium
+        if: matrix.node == 24
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:browser
+      - name: Check the browser release archive
+        if: matrix.node == 24
+        run: bash scripts/package-browser.sh "$RUNNER_TEMP/browser-release"
       - run: npm pack --dry-run
 
   windows:
@@ -150,6 +158,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          npm run build:browser
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         if: steps.check.outputs.release == 'true'
         with:
@@ -164,6 +173,9 @@ jobs:
           go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.48.0
           export PATH="$GOBIN:$PATH"
           python3 scripts/release-package.py --version "v$VERSION" --output "$RUNNER_TEMP/packages"
+      - name: Add the browser archive to the release assets
+        if: steps.check.outputs.release == 'true'
+        run: bash scripts/package-browser.sh "$RUNNER_TEMP/packages"
       - name: Publish to npm
         if: steps.check.outputs.release == 'true'
         env:
@@ -178,12 +190,39 @@ jobs:
             echo "::error::npm refused the publish. If npm said 404 or not authorized, add a trusted publisher on npmjs.com: package settings, Trusted publishing, GitHub Actions, organization runtimeconditions, repository ts-rc-profiler, workflow release.yml."
             exit 1
           fi
-      - name: Tag the version and create the GitHub release with the system packages
+      - name: Tag the version and release the system packages and browser archive
         if: steps.check.outputs.publish == 'true'
         env:
           VERSION: ${{ steps.check.outputs.version }}
         run: |
           gh release create "v$VERSION" "$RUNNER_TEMP"/packages/* --target "$GITHUB_SHA" --generate-notes
+
+  # The Pages workflow uses this event for all hosted profilers.
+  notify-docs:
+    needs: release
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: none
+    steps:
+      - name: Check that the dispatch token is configured
+        id: token
+        env:
+          TOKEN: ${{ secrets.DOCS_REPO_DISPATCH_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::DOCS_REPO_DISPATCH_TOKEN is not set, so the website rebuild is skipped"
+          fi
+      - name: Trigger the website rebuild
+        if: steps.token.outputs.present == 'true'
+        uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
+        with:
+          token: ${{ secrets.DOCS_REPO_DISPATCH_TOKEN }}
+          repository: runtimeconditions/runtimeconditions.github.io
+          event-type: wasm-release-published
+          client-payload: '{"profiler":"typescript","tag":"v${{ needs.release.outputs.version }}"}'
 
   notify-homebrew:
     needs: release

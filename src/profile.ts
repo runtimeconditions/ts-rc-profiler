@@ -1,16 +1,13 @@
 import type { ValidateFunction } from "ajv/dist/2020.js";
 import { stringify } from "yaml";
 
-import type { Binding, Catalog } from "./bindings.js";
+import type { Binding, BindingCatalog } from "./catalog.js";
+import type { ProfileOptions } from "./options.js";
 import { fail } from "./errors.js";
-import type { Extraction } from "./extract.js";
+import type { Extraction } from "./source.js";
 import { compile, describeErrors, loadSchema, type JsonObject } from "./schema.js";
 
-export interface ProfileOptions {
-  name: string;
-  workloadUri: string;
-  workloadVersion?: string;
-}
+export type { ProfileOptions };
 
 interface ExtensionSchema {
   coordinate: string;
@@ -19,7 +16,7 @@ interface ExtensionSchema {
   exact: JsonObject;
 }
 
-export function buildProfile(extraction: Extraction, catalog: Catalog, options: ProfileOptions): JsonObject {
+export function buildProfile(extraction: Extraction, catalog: BindingCatalog, options: ProfileOptions): JsonObject {
   if (extraction.conditions.length === 0) {
     fail("extract", "no declaration from an installed binding package was found in the project");
   }

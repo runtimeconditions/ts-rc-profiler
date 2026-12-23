@@ -30,11 +30,17 @@
     ".": {
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser/profiler.d.ts",
+      "default": "./dist/browser/profiler.js"
     }
   },
   "files": [
     "dist/src",
-    "schemas"
+    "schemas",
+    "dist/browser",
+    "browser/README.md"
   ],
   "publishConfig": {
     "access": "public"
@@ -42,7 +48,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "test": "tsc -p tsconfig.json && node --test dist/test/*.test.js",
-    "prepack": "npm run build"
+    "prepack": "npm run build && npm run build:browser",
+    "build:browser": "tsc -p browser/tsconfig.json && node scripts/build-browser.mjs",
+    "test:browser": "npm run build && npm run build:browser && node --test test/browser.test.mjs",
+    "demo": "npm run build:browser && node scripts/demo.mjs"
   },
   "dependencies": {
     "ajv": "8.20.0",
@@ -51,6 +60,11 @@
     "yaml": "2.9.1"
   },
   "devDependencies": {
-    "@types/node": "20.19.43"
+    "@noble/hashes": "2.5.1",
+    "@types/node": "20.19.43",
+    "@types/semver": "7.8.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "semver": "7.8.6"
   }
 }

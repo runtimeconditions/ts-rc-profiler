@@ -4,8 +4,11 @@ The profiler turns declarations in a TypeScript codebase into a validated
 [Runtime Conditions](https://runtimeconditions.github.io/) Profile. Your code
 calls the declaration functions of **generated binding packages installed in
 `node_modules`**. The profiler finds those packages, verifies their resources, and
-reads your source **without importing or running it**. Node.js 20.19 or newer is
-required.
+reads your source **without importing or running it**. The CLI requires Node.js 20.19 or newer.
+
+For a website or the Runtime Conditions Playground, use the [browser ES module](browser/README.md).
+It takes source text and runs locally in a Web Worker. Run `npm ci` and `npm run demo`
+to try it at <http://127.0.0.1:8080/>.
 
 It does for TypeScript what the
 [Python profiler](https://github.com/runtimeconditions/python-rc-profiler) does for Python.
@@ -119,6 +122,9 @@ or a binding that records no version, is written as the bare id.
 - `name` and `optional` condition properties cannot be set, because bindings do not expose them.
 
 ## Releases
+
+Each new GitHub release includes a browser archive with `profiler.js` and
+`worker.js`. See the [browser distribution instructions](browser/README.md#release-files).
 
 Merging a pull request that bumps the version in `package.json` publishes that version to npm
 and creates the GitHub release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases).

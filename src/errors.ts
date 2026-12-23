@@ -1,5 +1,5 @@
 export function commandName(): string {
-  return process.env.RC_COMMAND_PREFIX || "runtimeconditions-typescript-profiler";
+  return (typeof process !== "undefined" && process.env.RC_COMMAND_PREFIX) || "runtimeconditions-typescript-profiler";
 }
 
 export class ProfilerError extends Error {

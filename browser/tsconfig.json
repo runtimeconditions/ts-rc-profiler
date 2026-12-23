@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../dist/browser-types",
+    "emitDeclarationOnly": true
+  },
+  "include": ["*.ts"]
+}

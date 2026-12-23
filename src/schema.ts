@@ -1,6 +1,4 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { schemaBytes, sha256 } from "./platform.js";
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
 import { parse } from "yaml";
@@ -31,11 +29,11 @@ export type Json = null | boolean | number | string | Json[] | { [key: string]: 
 export type JsonObject = { [key: string]: Json };
 
 export function loadSchema(name: string): JsonObject {
-  const bytes = readFileSync(fileURLToPath(new URL(`../../schemas/${name}`, import.meta.url)));
-  const schema = parse(bytes.toString("utf-8")) as JsonObject;
+  const bytes = schemaBytes(name);
+  const schema = parse(new TextDecoder().decode(bytes)) as JsonObject;
   if (name === "runtimeconditions.profile.schema.yaml") {
-    const source = createHash("sha256").update(bytes).digest("hex");
-    const semantic = createHash("sha256").update(canonicalJson(schema)).digest("hex");
+    const source = sha256(bytes);
+    const semantic = sha256(canonicalJson(schema));
     if (schema.$id !== CORE_SCHEMA_ID || source !== CORE_SCHEMA_SOURCE_SHA256 || semantic !== CORE_SCHEMA_SEMANTIC_SHA256) {
       fail("schema", "the bundled core profile schema does not match its pinned identity and digests");
     }

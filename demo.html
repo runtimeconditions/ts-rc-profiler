@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>TypeScript profiler · Runtime Conditions</title>
+<style>
+  body { margin: auto; max-width: 1200px; padding: 4vw; background: #f5f7fa; color: #172d40; font: 16px system-ui }
+  h1 { letter-spacing: -.04em; margin: .25em 0 }
+  header { color: #086958; font-weight: bold }
+  form, main, footer { display: flex; gap: 1rem; flex-wrap: wrap; align-items: end; margin: 1.5rem 0 }
+  label, section { flex: 1; font-weight: 600; min-width: min(100%, 170px) }
+  section { min-width: min(100%, 420px) }
+  input, textarea, button { border-radius: 6px; padding: .7rem; font: inherit; border: 1px solid #bac9d5 }
+  input, textarea { display: block; box-sizing: border-box; width: 100%; margin-top: .5rem; font-weight: normal }
+  textarea { height: 26rem; font: 14px/1.6 monospace; color: #172d40 }
+  #yaml { background: #142c40; color: #c1f4de }
+  button { background: white; cursor: pointer }
+  #generate { background: #086958; color: white }
+  button:disabled { opacity: .55; cursor: default }
+  [role=alert] { color: #a42626 }
+</style>
+<header>Runtime Conditions</header>
+<h1>TypeScript profiler</h1>
+<p>Edit the API example. A local worker reads your code without running it. This demo uses the two fixture packages.</p>
+<form>
+  <label>Workload name<input name="name" required value="api"></label>
+  <label style="flex:2">Workload URI<input name="workloadUri" required value="https://services.example.com/api"></label>
+  <label>Version (optional)<input name="workloadVersion" placeholder="1.0.0"></label>
+  <button id="generate" disabled>Generate Profile</button>
+</form>
+<div role="status">Loading example and worker…</div>
+<div role="alert"></div>
+<main>
+  <section><label>TypeScript<textarea id="source" spellcheck="false"></textarea></label></section>
+  <section><label>Profile YAML<textarea id="yaml" readonly spellcheck="false"></textarea></label></section>
+</main>
+<footer><button id="copy" disabled>Copy YAML</button><button id="download" disabled>Download YAML</button></footer>
+<script type="module">
+  const get = selector => document.querySelector(selector);
+  const status = get("[role=status]");
+  const error = get("[role=alert]");
+  const yaml = get("#yaml");
+  const button = get("#generate");
+  function report(cause) {
+    status.textContent = "";
+    error.textContent = [cause.stage, cause.location, cause.message].filter(Boolean).join(" · ");
+  }
+  try {
+    const { createWorkerProfiler, generateProfile } = await import("./dist/browser/profiler.js");
+    const profiler = createWorkerProfiler();
+    const [response, { version }] = await Promise.all([fetch("./test/fixtures/workloads/api/src/app.ts"), profiler.ready]);
+    if (!response.ok) throw new Error("Cannot load example");
+    get("#source").value = await response.text();
+    status.textContent = `Profiler ${version} ready`;
+    button.disabled = false;
+    get("form").onsubmit = async event => {
+      event.preventDefault();
+      button.disabled = get("#copy").disabled = get("#download").disabled = true;
+      yaml.value = error.textContent = "";
+      status.textContent = "Checking bindings and generating profile…";
+      try {
+        const result = await generateProfile({
+          profiler, source: get("#source").value, options: Object.fromEntries(new FormData(event.target)),
+          baseURL: new URL("./test/fixtures/node_modules", location.href).href,
+        });
+        yaml.value = result.profile;
+        status.textContent = "Profile validated";
+        get("#copy").disabled = get("#download").disabled = false;
+      } catch (cause) { report(cause); }
+      finally { button.disabled = false; }
+    };
+  } catch (cause) { report(cause); }
+  get("#copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(yaml.value);
+      status.textContent = "YAML copied";
+    } catch (cause) { report(cause); }
+  };
+  get("#download").onclick = () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([yaml.value], { type: "application/yaml" }));
+    link.download = "runtimeconditions.profile.yaml";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+</script>
+</html>
